@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+  <title>funny-bunny</title>
+  <style>
+    html, body { margin: 0; padding: 0; height: 100%; background: #111; color: #eee; font-family: system-ui, sans-serif; overflow: hidden; }
+    #status { position: fixed; top: 8px; left: 8px; padding: 4px 8px; background: rgba(0,0,0,0.5); border-radius: 4px; font-size: 14px; z-index: 10; }
+    #status.connected { color: #6f6; }
+    #status.disconnected { color: #f66; }
+    #hud { position: fixed; top: 40px; left: 8px; padding: 12px 14px; background: rgba(0,0,0,0.55); border-radius: 6px; font-size: 14px; z-index: 10; min-width: 240px; }
+    #hud h2 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
+    #hud .row { margin: 4px 0; }
+    #hud .role-left { color: #8af; font-weight: 600; }
+    #hud .role-right { color: #fa8; font-weight: 600; }
+    #hud .ok { color: #6f6; }
+    #hud .pending { color: #cc6; }
+    #hud .err { color: #f66; }
+    #copyBtn { margin-left: 6px; padding: 2px 8px; background: #333; color: #eee; border: 1px solid #555; border-radius: 4px; cursor: pointer; font-size: 12px; }
+    #copyBtn:hover { background: #444; }
+    #joinError:empty { display: none; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+
+    #countdown {
+      position: fixed; inset: 0;
+      display: none;
+      align-items: center; justify-content: center;
+      font-size: 28vh; font-weight: 800;
+      color: rgba(255, 255, 255, 0.92);
+      text-shadow: 0 0 24px rgba(0, 0, 0, 0.8);
+      z-index: 5;
+      pointer-events: none;
+      letter-spacing: -0.05em;
+    }
+
+    #gameOver {
+      position: fixed; inset: 0;
+      display: none;
+      align-items: center; justify-content: center;
+      background: rgba(0, 0, 0, 0.65);
+      z-index: 20;
+    }
+    #gameOver .modal-content {
+      background: #1a1d28;
+      padding: 28px 40px;
+      border-radius: 12px;
+      text-align: center;
+      border: 1px solid #2a2e3a;
+      min-width: 280px;
+    }
+    #gameOver h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+    #gameOver .final-score {
+      margin: 0 0 20px;
+      color: #888;
+      font-size: 14px;
+    }
+    #playAgainBtn {
+      padding: 10px 22px;
+      font-size: 15px;
+      background: #4a90e2;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    #playAgainBtn:hover:not(:disabled) { background: #5aa0f2; }
+    #playAgainBtn:disabled { background: #555; cursor: default; opacity: 0.7; }
+    #gameOver .ready-status {
+      margin-top: 14px;
+      font-size: 13px;
+      color: #888;
+    }
+    #gameOver .ready-status .ready { color: #6f6; }
+    #gameOver .ready-status .pending { color: #cc6; }
+
+    #selfieModal {
+      position: fixed; inset: 0;
+      display: none;
+      align-items: center; justify-content: center;
+      background: rgba(0, 0, 0, 0.75);
+      z-index: 30;
+    }
+    #selfieModal .modal-content {
+      background: #1a1d28;
+      padding: 24px 28px;
+      border-radius: 12px;
+      text-align: center;
+      border: 1px solid #2a2e3a;
+      max-width: 360px;
+    }
+    #selfieModal h2 { margin: 0 0 4px; font-size: 22px; }
+    #selfieModal .subtitle { margin: 0 0 16px; color: #888; font-size: 13px; }
+    .selfie-stage {
+      position: relative;
+      width: 280px;
+      height: 280px;
+      margin: 0 auto;
+      background: #000;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .selfie-stage video,
+    .selfie-stage img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .selfie-stage video { transform: scaleX(-1); }
+    .face-guide {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      width: 78%; height: 78%;
+      border-radius: 50%;
+      border: 2px dashed rgba(255, 255, 255, 0.85);
+      pointer-events: none;
+      box-shadow: 0 0 0 2000px rgba(0, 0, 0, 0.55);
+    }
+    #selfieError {
+      margin-top: 12px;
+      padding: 8px 12px;
+      background: rgba(255, 100, 100, 0.15);
+      border: 1px solid rgba(255, 100, 100, 0.4);
+      border-radius: 6px;
+      color: #f88;
+      font-size: 13px;
+      display: none;
+    }
+    .selfie-buttons {
+      margin-top: 16px;
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .selfie-buttons button {
+      padding: 8px 18px;
+      font-size: 14px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .selfie-buttons .primary { background: #4a90e2; color: #fff; }
+    .selfie-buttons .primary:hover:not(:disabled) { background: #5aa0f2; }
+    .selfie-buttons .primary:disabled { background: #555; cursor: default; opacity: 0.7; }
+    .selfie-buttons .secondary { background: #333; color: #ccc; border: 1px solid #444; }
+    .selfie-buttons .secondary:hover { background: #3a3a3a; }
+    .selfie-buttons .skip { background: transparent; color: #888; }
+    .selfie-buttons .skip:hover { color: #ccc; }
+  </style>
+</head>
+<body>
+  <div id="status" class="disconnected">Connecting…</div>
+  <div id="hud">
+    <h2>funny-bunny</h2>
+    <div class="row">Room: <strong id="roomId">—</strong> <button id="copyBtn">Copy link</button></div>
+    <div class="row">You: <span id="you">—</span></div>
+    <div class="row">Opponent: <span id="opponent">—</span></div>
+    <div class="row err" id="joinError"></div>
+  </div>
+  <canvas id="game"></canvas>
+  <div id="countdown"></div>
+  <div id="gameOver">
+    <div class="modal-content">
+      <h1 id="gameOverTitle"></h1>
+      <div class="final-score" id="finalScore"></div>
+      <button id="playAgainBtn">Play Again</button>
+      <div class="ready-status" id="readyStatus"></div>
+    </div>
+  </div>
+  <div id="selfieModal">
+    <div class="modal-content">
+      <h2>Take a selfie</h2>
+      <p class="subtitle">Your face will appear as your paddle</p>
+      <div class="selfie-stage">
+        <video id="selfieVideo" autoplay playsinline muted></video>
+        <img id="selfiePreview" alt="" style="display: none;">
+        <div class="face-guide"></div>
+      </div>
+      <div id="selfieError"></div>
+      <div class="selfie-buttons">
+        <button id="selfieCaptureBtn" class="primary">Capture</button>
+        <button id="selfieRetakeBtn" class="secondary" style="display: none;">Retake</button>
+        <button id="selfieUseBtn" class="primary" style="display: none;">Use this</button>
+        <button id="selfieSkipBtn" class="skip">Skip</button>
+      </div>
+    </div>
+  </div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/main.js"></script>
+</body>
+</html>
